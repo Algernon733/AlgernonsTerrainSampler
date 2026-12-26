@@ -72,12 +72,15 @@ public static class Mapping
             int padding,
             int mapScale,
             MapLayerBase mapGen,
-            string mapType)
+            string mapType,
+            object generatorLock = null,
+            Action<IntDataMap2D> finish = null)
         {
             if (mapGen == null)
                 throw new ArgumentNullException(nameof(mapGen), $"Map generator for '{mapType}' is null.");
 
-            object masterKey = (mapType, regionCoordinate.X, regionCoordinate.Z, mapGen.GetType());
+            // The generator itself, not its type: a map that one of before is still making must not answer for the one after it.
+            object masterKey = (mapType, regionCoordinate.X, regionCoordinate.Z, mapGen);
 
             try
             {
@@ -91,7 +94,8 @@ public static class Mapping
                     if (MasterCache.TryGetValue(masterKey, out masterMap))
                         return masterMap;
 
-                    masterMap = GenerateNewMap(regionCoordinate, regionSize, padding, mapScale, mapGen);
+                    masterMap = GenerateNewMap(regionCoordinate, regionSize, padding, mapScale, mapGen, generatorLock);
+                    finish?.Invoke(masterMap);
 
                     _ = MasterCache.Set(masterKey, masterMap, new MemoryCacheEntryOptions
                     {
@@ -105,7 +109,9 @@ public static class Mapping
             catch (ObjectDisposedException)
             {
                 // Cache was disposed during shutdown so regenerate it.
-                return GenerateNewMap(regionCoordinate, regionSize, padding, mapScale, mapGen);
+                IntDataMap2D map = GenerateNewMap(regionCoordinate, regionSize, padding, mapScale, mapGen, generatorLock);
+                finish?.Invoke(map);
+                return map;
             }
         }
 
@@ -114,11 +120,16 @@ public static class Mapping
             int regionSize,
             int padding,
             int mapScale,
-            MapLayerBase mapGen)
+            MapLayerBase mapGen,
+            object generatorLock)
         {
             IntDataMap2D map = new();
             int noiseSize = regionSize / mapScale;
 
+            // A map layer keeps state while it generates, so one thread at a time; generators that share state (the
+            // climate and landform layers share a climate noise) share a lock. The generator's own lock is taken inside that
+            // one: where it is the game's own instance, Watersheds' world generation and its workers use it under that lock.
+            lock (generatorLock ?? mapGen)
             lock (mapGen)
             {
                 map.Data = mapGen.GenLayer(
@@ -141,5 +152,58 @@ public static class Mapping
                 _MasterCache.Value.Dispose();
             _MasterCache = NewMasterCache();
         }
+    }
+
+    /// <summary>
+    /// Something made once for each map region, kept for the regions used most recently: past
+    /// <c>regionsKept</c> the least recently used are dropped, so sampling far and wide (as the tile service does for
+    /// its clients) holds a bounded amount of memory. Thread safe; a region's value is made once at a time.
+    /// </summary>
+    public sealed class RegionCache<T> : IDisposable where T : class
+    {
+        private const int LockStripeCount = 64;
+
+        private readonly MemoryCache cache;
+        private int cleared;
+        private readonly object[] locks = [.. Enumerable.Range(0, LockStripeCount).Select(_ => new object())];
+
+        public RegionCache(int regionsKept)
+        {
+            this.cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = regionsKept, CompactionPercentage = 0.10 });
+        }
+
+        public T GetOrAdd(int regionX, int regionZ, Func<T> make)
+        {
+            object key = (regionX, regionZ);
+            if (this.cache.TryGetValue(key, out T value))
+                return value;
+
+            lock (this.locks[(key.GetHashCode() & int.MaxValue) % LockStripeCount])
+            {
+                if (this.cache.TryGetValue(key, out value))
+                    return value;
+
+                int before = Volatile.Read(ref this.cleared);
+                value = make();
+                _ = this.cache.Set(key, value, new MemoryCacheEntryOptions { Size = 1 });
+
+                // Cleared meanwhile, it is made of what there was before: for whoever asked, and for nobody after.
+                if (Volatile.Read(ref this.cleared) != before)
+                    this.cache.Remove(key);
+                return value;
+            }
+        }
+
+        /// <summary>Regions held now.</summary>
+        public int Count => this.cache.Count;
+
+        /// <summary>Drops every region.</summary>
+        public void Clear()
+        {
+            _ = Interlocked.Increment(ref this.cleared);
+            this.cache.Compact(1.0);
+        }
+
+        public void Dispose() => this.cache.Dispose();
     }
 }

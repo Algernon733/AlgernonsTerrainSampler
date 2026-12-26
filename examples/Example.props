@@ -1,0 +1,28 @@
+<Project>
+  <!-- What the example mods share: built against the game in Directory.Build.props, and zipped as mods beside this file. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI">
+      <HintPath>$(GameDirectory)/VintagestoryAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <None Include="modinfo.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- bin/<name>.zip: the mod's DLL and its modinfo.json, ready for the Mods folder. -->
+  <Target Name="ZipMod" AfterTargets="Build">
+    <PropertyGroup>
+      <ModFolder>$(MSBuildProjectDirectory)/obj/mod/</ModFolder>
+    </PropertyGroup>
+    <RemoveDir Directories="$(ModFolder)" />
+    <Copy SourceFiles="$(TargetPath);modinfo.json" DestinationFolder="$(ModFolder)" />
+    <ZipDirectory SourceDirectory="$(ModFolder)" DestinationFile="$(MSBuildProjectDirectory)/bin/$(AssemblyName).zip" Overwrite="true" />
+  </Target>
+</Project>

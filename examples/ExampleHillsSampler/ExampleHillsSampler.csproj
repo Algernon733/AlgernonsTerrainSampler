@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Example.props" />
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Neither goes into the zip: both are mods of their own, and are there when this one is.
+         Outside this repository, refer to the DLL in the sampler's zip instead. -->
+    <ProjectReference Include="../ExampleHills/ExampleHills.csproj" Private="false" />
+    <ProjectReference Include="../../AlgernonsTerrainSampler/AlgernonsTerrainSampler.csproj" Private="false" />
+  </ItemGroup>
+</Project>

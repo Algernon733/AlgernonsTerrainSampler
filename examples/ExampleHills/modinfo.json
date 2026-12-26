@@ -1,0 +1,10 @@
+{
+  "type": "code",
+  "modid": "examplehills",
+  "name": "Example Hills",
+  "version": "1.0.0",
+  "description": "An example of a terrain mod, for the guide to the terrain sampler's modules.",
+  "authors": [ "Example" ],
+  "side": "Server",
+  "dependencies": { "game": "1.22.0" }
+}

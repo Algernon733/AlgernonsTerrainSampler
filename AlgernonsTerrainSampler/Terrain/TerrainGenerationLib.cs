@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Vintagestory.API.Datastructures;
+using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.ServerMods;
 using Vintagestory.ServerMods.NoObf;
@@ -13,15 +14,32 @@ namespace AlgernonsTerrainSampler.Terrain;
 
 public static class TerrainGenerationLib
 {
-    private static ThreadLocal<Dictionary<(int chunkX, int chunkZ, bool includeClimate), TerrainGenerationContext>> contextCache = new(() => []);
+    // What a thread has at hand of the chunks and regions it samples. A new world generator makes all of it out of date,
+    // while other threads may be sampling: each drops its own when it next asks (Outdate).
+    private sealed class AtHand(int made)
+    {
+        public readonly int Made = made;
+        public readonly Dictionary<(int ChunkX, int ChunkZ, bool IncludeClimate), TerrainGenerationContext> Chunks = [];
+        public readonly Dictionary<(int X, int Z), RegionAtHand> Regions = [];
+    }
+
+    /// <summary>A map region's maps, found once for all of its chunks a thread samples: finding one makes a key and more each time.</summary>
+    internal sealed class RegionAtHand
+    {
+        public IntDataMap2D Landforms, Upheaval, Ocean, Climate, Forest, Shrub;
+        public LerpedWeightedIndex2DMap LandLerpMap;
+    }
+
+    [ThreadStatic] private static AtHand atHand;
+    private static int generation;
 
     private const int MaxContextCacheSize = 256;
 
-    public static void DisposeContextCache()
-    {
-        contextCache?.Dispose();
-        contextCache = new(() => []);
-    }
+    // A tile's row crosses 17 regions at most, at the coarsest step.
+    private const int MaxRegionsAtHand = 48;
+
+    /// <summary>Has every thread drop the chunks and regions it has at hand before it samples again.</summary>
+    public static void Outdate() => Interlocked.Increment(ref generation);
 
     public const double terrainDistortionMultiplier = 4.0;
     public const double terrainDistortionThreshold = 40.0;
@@ -56,9 +74,9 @@ public static class TerrainGenerationLib
         RegionMapCorners oceanMapCorners,
         BlockInChunkMapCoordinate blockColumnInChunkCoordinate,
         int chunkSize,
-        int mapSizeY)
+        int terrainScaleHeight)
     {
-        float oceanicityFactor = (float)(mapSizeY / 256) * 0.33333f;
+        float oceanicityFactor = (float)(terrainScaleHeight / 256) * 0.33333f;
         float chunkBlockDelta = 1.0f / chunkSize;
         return oceanicityFactor * oceanMapCorners.BiLerp(
             blockColumnInChunkCoordinate.X * chunkBlockDelta,
@@ -83,6 +101,15 @@ public static class TerrainGenerationLib
         float upheavalMultiplier = Math.Min(0, 0.5f - upheavalNoiseValue);
 
         return upheavalStrength * upheavalMultiplier;
+    }
+
+    /// <summary>Terra Prety's uplift, in blocks and never above zero, which it adds as it is (see <see cref="TerraPretyCompatibility"/>).</summary>
+    public static float CalcUpliftDistortion(RegionMapCorners upliftMapCorners, BlockInChunkMapCoordinate blockColumnInChunkCoordinate, int chunkSize)
+    {
+        float chunkBlockDelta = 1.0f / chunkSize;
+        return upliftMapCorners.BiLerp(
+            blockColumnInChunkCoordinate.X * chunkBlockDelta,
+            blockColumnInChunkCoordinate.Z * chunkBlockDelta);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -116,7 +143,7 @@ public static class TerrainGenerationLib
     public static double SumLandformThresholdAt(
         int distortedPosYBase,
         float distortedPosYSlide,
-        WeightedIndex[] columnWeightedIndices,
+        ReadOnlySpan<WeightedIndex> columnWeightedIndices,
         LandformsWorldProperty worldLandforms)
     {
         double threshold = 0;
@@ -179,12 +206,9 @@ public static class TerrainGenerationLib
         IntDataMap2D landformMap,
         int regionX,
         int regionZ,
-        ConcurrentDictionary<int, LerpedWeightedIndex2DMap> LandformMapByRegion,
-        int regionMapSize)
+        RegionCache<LerpedWeightedIndex2DMap> LandformMapByRegion)
     {
-        int key = (regionZ * regionMapSize) + regionX;
-
-        return LandformMapByRegion.GetOrAdd(key, _ => new LerpedWeightedIndex2DMap(
+        return LandformMapByRegion.GetOrAdd(regionX, regionZ, () => new LerpedWeightedIndex2DMap(
             landformMap.Data,
             landformMap.Size,
             TerraGenConfig.landFormSmoothingRadius,
@@ -198,7 +222,8 @@ public static class TerrainGenerationLib
         LandformsWorldProperty worldLandforms,
         TerrainSamplerNormalizedSimplexFractalNoise.ColumnNoise columnNoise,
         float heightDistortion,
-        int mapSizeY)
+        int mapSizeY,
+        Modules.RiverColumn river = default)
     {
         int columnHeight = 0;
         int taperThreshold = (int)(mapSizeY * 0.9f);
@@ -206,9 +231,10 @@ public static class TerrainGenerationLib
 
         float chunkPixelBlockStep = context.ChunkPixelSize * context.ChunkBlockDelta;
 
-        WeightedIndex[] columnWeightedIndices = context.LandLerpMap[
+        ReadOnlySpan<WeightedIndex> columnWeightedIndices = LandformWeights.At(
+            context.LandLerpMap,
             context.RegionMapChunkStartCoordinate.X + (blockColumnInChunkCoordinate.X * chunkPixelBlockStep),
-            context.RegionMapChunkStartCoordinate.Z + (blockColumnInChunkCoordinate.Z * chunkPixelBlockStep)];
+            context.RegionMapChunkStartCoordinate.Z + (blockColumnInChunkCoordinate.Z * chunkPixelBlockStep));
 
         for (int posY = 1; posY < mapSizeY - 1; posY++)
         {
@@ -219,17 +245,50 @@ public static class TerrainGenerationLib
                 out float distortedPosYSlide);
 
             double threshold = SumLandformThresholdAt(distortedPosYBase, distortedPosYSlide, columnWeightedIndices, worldLandforms);
+            if (river.Valley > 0f)
+            {
+                threshold = (threshold * (1f - river.Valley))
+                    + (ContinueSampleDisplacedYThreshold(distortedPosYBase, distortedPosYSlide, river.Landform.TerrainYThresholds) * river.Valley);
+            }
 
             double geoUpheavalTaper = CalcGeoUpheavalTaper(posY, heightDistortion, taperThreshold, geoUpheavalAmplitude, mapSizeY);
             threshold += geoUpheavalTaper;
 
+            // GenTerra ends the column at the first height that can only be air, whatever its landform says further up. With
+            // Terra Prety that is not a detail: the top 64 blocks of its thresholds are zero, which is solid.
+            if (!(threshold < columnNoise.BoundMax))
+                break;
+
             double noiseSign = FindNoiseSignAtHeight(columnNoise, posY, threshold);
 
-            if (noiseSign > 0)
+            if (noiseSign > 0 && !river.IsChannel(posY))
                 columnHeight = posY;
         }
 
         return columnHeight;
+    }
+
+    /// <summary>
+    /// The climate map at a column, as GenBlockLayers looks it up: up to 32 blocks away from the column, by a noise, and in
+    /// the map's own cell there, which can be one beside the chunk's.
+    /// </summary>
+    public static int SampleClimateColor(
+        BlockInChunkMapCoordinate blockColumnInChunkCoordinate,
+        TerrainGenerationContext context,
+        int chunkSize,
+        WorldMapCoordinate worldCoordinate,
+        SimplexNoise distort2dOnAxisX,
+        SimplexNoise distort2dOnAxisZ)
+    {
+        if (context.ClimateMapCorners.IsEmpty)
+            return 0;
+
+        float distortionX = (float)distort2dOnAxisX.Noise(worldCoordinate.X, worldCoordinate.Z);
+        float distortionZ = (float)distort2dOnAxisZ.Noise(worldCoordinate.X, worldCoordinate.Z);
+        float pixels = context.ClimatePixelsPerChunk;
+        return context.ClimateMap.GetUnpaddedColorLerped(
+            (context.ChunkInRegion.X * pixels) + (pixels * (blockColumnInChunkCoordinate.X + distortionX) / chunkSize),
+            (context.ChunkInRegion.Z * pixels) + (pixels * (blockColumnInChunkCoordinate.Z + distortionZ) / chunkSize));
     }
 
     public static float CalculateRainfallFromClimate(
@@ -244,55 +303,20 @@ public static class TerrainGenerationLib
         if (context.ClimateMapCorners.IsEmpty)
             return -1f;
 
-        double distortionForPosX = distort2dOnAxisX.Noise(worldCoordinate.X, worldCoordinate.Z);
-        double distortionForPosZ = distort2dOnAxisZ.Noise(worldCoordinate.X, worldCoordinate.Z);
+        int climate = SampleClimateColor(blockColumnInChunkCoordinate, context, chunkSize, worldCoordinate, distort2dOnAxisX, distort2dOnAxisZ);
+        int distortionForY = (int)(distort2dOnAxisX.Noise(worldCoordinate.X, worldCoordinate.Z) / 5.0);
 
-        float chunkBlockDelta = 1.0f / chunkSize;
-        float distortedX = (blockColumnInChunkCoordinate.X * chunkBlockDelta) + ((float)distortionForPosX / chunkSize);
-        float distortedZ = (blockColumnInChunkCoordinate.Z * chunkBlockDelta) + ((float)distortionForPosZ / chunkSize);
-
-        int climate = context.ClimateMapCorners.BiLerpRgbColor(distortedX, distortedZ);
-
-        int rainfallRaw = (climate >> 8) & 255;
-
-        int distortionForY = (int)(distortionForPosX / 5.0);
-        int adjustedHeight = terrainHeight + distortionForY;
-
-        int seaLevel = TerraGenConfig.seaLevel;
-        int heightAdjustedRainfall = Math.Clamp(
-            rainfallRaw + ((adjustedHeight - seaLevel) / 2) + (5 * Math.Clamp(8 + seaLevel - adjustedHeight, 0, 8)),
-            0,
-            255);
-
-        return heightAdjustedRainfall / 255f;
+        // GenBlockLayers asks at the top of the rain height map, which over the sea is the water and not the sea floor. The
+        // game's own method is called, so that a mod that changes it is followed.
+        int surface = Math.Max(terrainHeight, TerraGenConfig.seaLevel - 1);
+        return Climate.GetRainFall((climate >> 8) & 255, surface + distortionForY) / 255f;
     }
 
-    public static int SampleClimateColor(
-        BlockInChunkMapCoordinate blockColumnInChunkCoordinate,
-        TerrainGenerationContext context,
-        int chunkSize,
-        WorldMapCoordinate worldCoordinate,
-        SimplexNoise distort2dOnAxisX,
-        SimplexNoise distort2dOnAxisZ)
-    {
-        if (context.ClimateMapCorners.IsEmpty)
-            return 0;
-
-        double distortionForPosX = distort2dOnAxisX.Noise(worldCoordinate.X, worldCoordinate.Z);
-        double distortionForPosZ = distort2dOnAxisZ.Noise(worldCoordinate.X, worldCoordinate.Z);
-
-        float chunkBlockDelta = 1.0f / chunkSize;
-        float distortedX = (blockColumnInChunkCoordinate.X * chunkBlockDelta) + ((float)distortionForPosX / chunkSize);
-        float distortedZ = (blockColumnInChunkCoordinate.Z * chunkBlockDelta) + ((float)distortionForPosZ / chunkSize);
-
-        return context.ClimateMapCorners.BiLerpRgbColor(distortedX, distortedZ);
-    }
-
-    public static int ApplySeaLevelRiseAdjustment(int baseHeight, float rainfall, int seaLevel)
+    public static int ApplySeaLevelRiseAdjustment(int baseHeight, float rainfall, int seaLevel, float kept = 1f)
     {
         if (baseHeight < seaLevel)
         {
-            int sealevelrise = (int)Math.Min(Math.Max(0f, (0.5f - rainfall) * 40f), seaLevel - baseHeight);
+            int sealevelrise = (int)Math.Min(Math.Max(0f, (0.5f - rainfall) * 40f) * kept, seaLevel - baseHeight);
             return Math.Max(baseHeight + sealevelrise - 1, baseHeight);
         }
 
@@ -307,8 +331,16 @@ public static class TerrainGenerationLib
         public RegionMapCorners UpheavalMapCorners;
         public RegionMapCorners OceanMapCorners;
         public RegionMapCorners ClimateMapCorners;
+        public IntDataMap2D ClimateMap;
+        public float ClimatePixelsPerChunk;
+        public ChunkInRegionMapCoordinate ChunkInRegion;
         public LerpedWeightedIndex2DMap LandLerpMap;
         public TerrainOctaves TerrainOctaves;
+
+        internal RegionAtHand Region;
+
+        /// <summary>The rivers near the chunk, or null in a world without a river mod.</summary>
+        public Modules.IRiversOfChunk Rivers;
     }
 
     // Padding numbers are hardcoded in, so they can get mismatched from basegame
@@ -319,7 +351,11 @@ public static class TerrainGenerationLib
         SmallChunkMapCoordinate currentChunkCoordinate,
         bool includeClimate = false)
     {
-        Dictionary<(int chunkX, int chunkZ, bool includeClimate), TerrainGenerationContext> cache = contextCache.Value;
+        int now = Volatile.Read(ref generation);
+        if (atHand == null || atHand.Made != now)
+            atHand = new AtHand(now);
+
+        Dictionary<(int ChunkX, int ChunkZ, bool IncludeClimate), TerrainGenerationContext> cache = atHand.Chunks;
         (int X, int Z, bool includeClimate) cacheKey = (currentChunkCoordinate.X, currentChunkCoordinate.Z, includeClimate);
 
         if (cache.TryGetValue(cacheKey, out TerrainGenerationContext cachedContext))
@@ -327,36 +363,36 @@ public static class TerrainGenerationLib
 
         int regionChunkSize = genTerra.RegionChunkSize;
         int regionSize = genTerra.RegionSize;
-        GenMaps genMaps = genTerra.BasegameGenMaps;
+        GenMapsSubstitutions.SamplerGenMaps maps = genTerra.Maps;
 
         ChunkInRegionMapCoordinate chunkInRegionCoordinate = currentChunkCoordinate.ToChunkInRegion(regionChunkSize);
         RegionMapCoordinate regionCoordinate = currentChunkCoordinate.ToRegion(regionChunkSize);
 
-        RegionMapCorners LoadCorners(MapLayerBase gen, int padding, int scale, string name)
+        RegionMapCorners CornersOf(IntDataMap2D regionMap) => new(regionMap, regionChunkSize, chunkInRegionCoordinate);
+
+        Dictionary<(int X, int Z), RegionAtHand> regions = atHand.Regions;
+        if (!regions.TryGetValue((regionCoordinate.X, regionCoordinate.Z), out RegionAtHand region))
         {
-            IntDataMap2D regionMap = ThreadSafeRegionCache.GetRegionMap(regionCoordinate, regionSize, padding, scale, gen, name);
-            return new RegionMapCorners(regionMap, regionChunkSize, chunkInRegionCoordinate);
+            IntDataMap2D landforms = maps.LandformsBuiltFrom(regionCoordinate, regionSize);
+            region = new RegionAtHand
+            {
+                Landforms = landforms,
+                Upheaval = maps.UpheavalMap(regionCoordinate, regionSize),
+                Ocean = maps.OceanMap(regionCoordinate, regionSize),
+                LandLerpMap = GetOrLoadLerpedLandformMap(landforms, regionCoordinate.X, regionCoordinate.Z, genTerra.LandformMapByRegion)
+            };
+            if (regions.Count >= MaxRegionsAtHand)
+                regions.Clear();
+            regions[(regionCoordinate.X, regionCoordinate.Z)] = region;
         }
 
-        IntDataMap2D regionLandformsMap = ThreadSafeRegionCache.GetRegionMap(
-            regionCoordinate, regionSize,
-            TerraGenConfig.landformMapPadding, TerraGenConfig.landformMapScale,
-            genMaps.landformsGen, "landform");
+        IntDataMap2D regionLandformsMap = region.Landforms;
+        RegionMapCorners upheavalMapCorners = CornersOf(region.Upheaval);
+        RegionMapCorners oceanMapCorners = CornersOf(region.Ocean);
+        IntDataMap2D climateMap = includeClimate ? region.Climate ??= maps.ClimateMap(regionCoordinate, regionSize) : null;
+        RegionMapCorners climateMapCorners = CornersOf(climateMap);
 
-        RegionMapCorners upheavalMapCorners = LoadCorners(genMaps.upheavelGen, 3, TerraGenConfig.climateMapScale, "upheaval");
-        RegionMapCorners oceanMapCorners = LoadCorners(genMaps.oceanGen, 5, TerraGenConfig.oceanMapScale, "ocean");
-        RegionMapCorners climateMapCorners;
-        if (includeClimate)
-            climateMapCorners = LoadCorners(genMaps.climateGen, 2, TerraGenConfig.climateMapScale, "climate");
-        else
-            climateMapCorners = default;
-
-        LerpedWeightedIndex2DMap landLerpMap = GetOrLoadLerpedLandformMap(
-            regionLandformsMap,
-            regionCoordinate.X,
-            regionCoordinate.Z,
-            genTerra.LandformMapByRegion,
-            genTerra.RegionMapSize);
+        LerpedWeightedIndex2DMap landLerpMap = region.LandLerpMap;
 
         float chunkPixelSize = regionLandformsMap.InnerSize / regionChunkSize;
         float chunkBlockDelta = 1.0f / CHUNK_SIZE;
@@ -373,8 +409,13 @@ public static class TerrainGenerationLib
             UpheavalMapCorners = upheavalMapCorners,
             OceanMapCorners = oceanMapCorners,
             ClimateMapCorners = climateMapCorners,
+            ClimateMap = climateMap,
+            ClimatePixelsPerChunk = climateMap == null ? 0f : (float)climateMap.InnerSize / regionChunkSize,
+            ChunkInRegion = chunkInRegionCoordinate,
             LandLerpMap = landLerpMap,
-            TerrainOctaves = terrainOctaves
+            TerrainOctaves = terrainOctaves,
+            Region = region,
+            Rivers = genTerra.Modules.Rivers?.ForChunk(currentChunkCoordinate.X, currentChunkCoordinate.Z)
         };
 
         if (cache.Count >= MaxContextCacheSize)

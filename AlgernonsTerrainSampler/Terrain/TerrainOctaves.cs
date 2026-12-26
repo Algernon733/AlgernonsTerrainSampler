@@ -1,3 +1,4 @@
+using System;
 using Vintagestory.ServerMods;
 using Vintagestory.ServerMods.NoObf;
 
@@ -15,25 +16,25 @@ public struct TerrainOctaves
         LandformsWorldProperty landforms)
     {
         (this.OctaveNoiseX0, this.OctaveThresholdX0) = GetInterpolatedOctaves(
-            landLerpMap[baseRegionChunk.X, baseRegionChunk.Z],
+            LandformWeights.At(landLerpMap, baseRegionChunk.X, baseRegionChunk.Z),
             numberOfOctaves,
             landforms);
         (this.OctaveNoiseX1, this.OctaveThresholdX1) = GetInterpolatedOctaves(
-            landLerpMap[baseRegionChunk.X + chunkPixelSize, baseRegionChunk.Z],
+            LandformWeights.At(landLerpMap, baseRegionChunk.X + chunkPixelSize, baseRegionChunk.Z),
             numberOfOctaves,
             landforms);
         (this.OctaveNoiseX2, this.OctaveThresholdX2) = GetInterpolatedOctaves(
-            landLerpMap[baseRegionChunk.X, baseRegionChunk.Z + chunkPixelSize],
+            LandformWeights.At(landLerpMap, baseRegionChunk.X, baseRegionChunk.Z + chunkPixelSize),
             numberOfOctaves,
             landforms);
         (this.OctaveNoiseX3, this.OctaveThresholdX3) = GetInterpolatedOctaves(
-            landLerpMap[baseRegionChunk.X + chunkPixelSize, baseRegionChunk.Z + chunkPixelSize],
+            LandformWeights.At(landLerpMap, baseRegionChunk.X + chunkPixelSize, baseRegionChunk.Z + chunkPixelSize),
             numberOfOctaves,
             landforms);
     }
 
     private static (double[], double[]) GetInterpolatedOctaves(
-        WeightedIndex[] octaveWeightIndices, int terrainGenOctaves, LandformsWorldProperty worldLandforms)
+        ReadOnlySpan<WeightedIndex> octaveWeightIndices, int terrainGenOctaves, LandformsWorldProperty worldLandforms)
     {
         double[] amplitudes = new double[terrainGenOctaves];
         double[] thresholds = new double[terrainGenOctaves];
