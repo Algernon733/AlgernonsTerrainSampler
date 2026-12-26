@@ -4,6 +4,7 @@ using AlgernonsTerrainSampler.Modules;
 using AlgernonsTerrainSampler.Supported.AlpineStory;
 using AlgernonsTerrainSampler.Supported.Earth;
 using AlgernonsTerrainSampler.Supported.RealisticWorlds;
+using AlgernonsTerrainSampler.Supported.RiverAtlas;
 using AlgernonsTerrainSampler.Supported.Rivers;
 using AlgernonsTerrainSampler.Supported.TerraPrety;
 using AlgernonsTerrainSampler.Supported.Watersheds;
@@ -22,6 +23,7 @@ internal static class SupportedMods
         new RiversModule(),
         new RiverGenModule(),
         new TerraPretyModule(),
+        new RiverAtlasModule(),
         new AlpineStoryModule(),
         new EarthModule(),
         new RealisticWorldsModule(),

@@ -36,7 +36,7 @@ December 2026; its mod id is still `algernonsterrainsampler`, and so is everythi
 
 A mod that only adds or changes landforms, climate or block layers by assets is followed without anything special. These
 change how the land is made, and are followed by asking their own code or by doing as they do (since 2.0.0):
-[Terra Prety](https://mods.vintagestory.at/terraprety), [Watersheds](https://mods.vintagestory.at/algernonswatersheds), [Rivers](https://mods.vintagestory.at/rivers), [RiverGen](https://mods.vintagestory.at/rivergen), [Rivers Extended](https://mods.vintagestory.at/show/mod/60893), [Alpine Story](https://mods.vintagestory.at/show/mod/8657), [Earth](https://mods.vintagestory.at/earth), [I Want Realistic Worlds](https://mods.vintagestory.at/iwantrealisticworlds), [Wilderlands Old World](https://mods.vintagestory.at/show/mod/76229),
+[Terra Prety](https://mods.vintagestory.at/terraprety), [Watersheds](https://mods.vintagestory.at/algernonswatersheds), [Rivers](https://mods.vintagestory.at/rivers), [RiverGen](https://mods.vintagestory.at/rivergen), [Rivers Extended](https://mods.vintagestory.at/show/mod/60893), [River Atlas](https://mods.vintagestory.at/riveratlas), [Alpine Story](https://mods.vintagestory.at/show/mod/8657), [Earth](https://mods.vintagestory.at/earth), [I Want Realistic Worlds](https://mods.vintagestory.at/iwantrealisticworlds), [Wilderlands Old World](https://mods.vintagestory.at/show/mod/76229),
 [Rock Strata Variety](https://mods.vintagestory.at/rockstratavariety) and [Wilderlands Geology](https://mods.vintagestory.at/show/mod/54047). [docs/supported-mods.md](docs/supported-mods.md) says what is followed of each, how
 exactly, and what is not.
 

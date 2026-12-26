@@ -80,7 +80,8 @@ is sea level.
 allow only the server's main thread; `/terrainsampler modules` says so, and `SampleColumnOrThrow` throws if you ask from another.
 
 **What it costs.** About 9 microseconds a column when you go through an area row by row (115,000 a second on one thread of a
-Ryzen 7 5800X3D). A column far away from the last one costs 1.5 to 4 milliseconds, or 8 to 9 with Terra Prety and Watersheds,
+Ryzen 7 5800X3D). A column far away from the last one costs 1.5 to 4 milliseconds, 8 to 9 with Terra Prety
+and Watersheds, and about 85 with [River Atlas](https://mods.vintagestory.at/riveratlas),
 because everything around it has to be worked out first. So go through an area in rows. A million columns still take several
 seconds, so do that on your own thread, or use tiles.
 

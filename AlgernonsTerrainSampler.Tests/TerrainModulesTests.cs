@@ -105,6 +105,22 @@ public class TerrainModulesTests
         public IRiversOfChunk ForChunk(int chunkX, int chunkZ) => throw new NotSupportedException();
     }
 
+    private sealed class Gated(object gate) : WorldTerrain
+    {
+        public override string Fingerprint => "gated";
+
+        public override object? MapsLock => gate;
+    }
+
+    [Fact]
+    public void The_lock_one_mod_makes_maps_under_is_the_one_the_sampler_takes()
+    {
+        object gate = new();
+
+        Assert.Same(gate, new RunningModules([("Land", new Land()), ("Gated", new Gated(gate))], [], null).MapsLock);
+        Assert.Null(new RunningModules([("Land", new Land())], [], null).MapsLock);
+    }
+
     [Fact]
     public void A_world_without_terrain_mods_has_no_modules()
     {

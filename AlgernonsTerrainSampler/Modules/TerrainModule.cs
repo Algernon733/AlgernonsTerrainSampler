@@ -98,6 +98,13 @@ public abstract class WorldTerrain : IDisposable
     public virtual bool KnowsTheLand => this is IBuildsLand or ISamplesColumns or ICutsRivers;
 
     /// <summary>
+    /// The lock the mod holds whenever the game's own map generators run, if it has made one: its own use of them and the
+    /// game's. The sampler has copies of vanilla's generators and uses the game's only where a mod has put another in their
+    /// place; it then takes this lock. Null, as nearly always, when the mod does not use them.
+    /// </summary>
+    public virtual object? MapsLock => null;
+
+    /// <summary>
     /// Every mod's world generator has started, and the game's chunk threads have not, or are held: the last moment before
     /// columns are asked for, and the only one at which the mod's own generators can be used without a lock. If it throws, the
     /// module counts as one that cannot make sense of its mod.

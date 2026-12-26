@@ -34,6 +34,7 @@ internal sealed class RunningModules
         this.Reshapers = [.. opened.Select(module => module.Terrain).OfType<IReshapesLand>()];
         this.Painters = [.. opened.Select(module => module.Terrain).OfType<IPaintsMaps>()];
         this.Rocks = [.. opened.Select(module => module.Terrain).OfType<INamesRock>()];
+        this.MapsLock = opened.Select(module => module.Terrain.MapsLock).FirstOrDefault(gate => gate != null);
         this.unknown = [.. unknown, .. LeftOut()];
 
         // The modules whose part another's answer leaves no room for.
@@ -97,6 +98,9 @@ internal sealed class RunningModules
     public IPaintsMaps[] Painters { get; }
 
     public INamesRock[] Rocks { get; }
+
+    /// <summary>What to hold while one of the game's own map generators runs, where a mod says (<see cref="WorldTerrain.MapsLock"/>).</summary>
+    public object? MapsLock { get; }
 
     /// <summary>
     /// Whether the land is built from landforms no place has been forced in (<see cref="IChangesGenTerra.BuildsBeforeForcedPlaces"/>).

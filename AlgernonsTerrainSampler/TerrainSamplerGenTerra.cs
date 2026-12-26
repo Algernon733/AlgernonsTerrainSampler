@@ -440,9 +440,9 @@ public class TerrainSamplerGenTerra : ModStdWorldGen
             maps.UpheavalMap(regionCoordinate, this.RegionSize),
             maps.OceanMap(regionCoordinate, this.RegionSize),
             maps.LandformMap(regionCoordinate, this.RegionSize),
-            this.GetOrCreateClimateDerivedMap(this.forestMapByRegion, regionCoordinate, unforcedClimate, maps.ForestGen, TerraGenConfig.forestMapScale,
+            this.GetOrCreateClimateDerivedMap(this.forestMapByRegion, regionCoordinate, unforcedClimate, maps.ForestGen, maps.PlantLocks.Forest, TerraGenConfig.forestMapScale,
                 map => this.Modules.Paint(RegionMapKind.Forest, map, regionCoordinate.X, regionCoordinate.Z)),
-            this.GetOrCreateClimateDerivedMap(this.shrubMapByRegion, regionCoordinate, unforcedClimate, maps.ShrubGen, TerraGenConfig.shrubMapScale,
+            this.GetOrCreateClimateDerivedMap(this.shrubMapByRegion, regionCoordinate, unforcedClimate, maps.ShrubGen, maps.PlantLocks.Shrub, TerraGenConfig.shrubMapScale,
                 map => this.Modules.Paint(RegionMapKind.Shrubs, map, regionCoordinate.X, regionCoordinate.Z)));
     }
 
@@ -470,6 +470,7 @@ public class TerrainSamplerGenTerra : ModStdWorldGen
         RegionMapCoordinate regionCoordinate,
         IntDataMap2D climateMap,
         MapLayerBase generator,
+        object generatorLock,
         int scale,
         System.Action<IntDataMap2D> finish)
     {
@@ -480,6 +481,7 @@ public class TerrainSamplerGenTerra : ModStdWorldGen
             outputMap.Size = size + 1;
             outputMap.BottomRightPadding = 1;
 
+            lock (generatorLock ?? generator)
             lock (generator)
             {
                 generator.SetInputMap(climateMap, outputMap);

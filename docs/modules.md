@@ -266,6 +266,7 @@ What can be overridden besides, and what it is when you do not:
 | `BeforeGenerators`, `Close` | `TerrainModule` | Nothing | A change your module has to make to your mod before any generator starts, and taking it back |
 | `Settled` | `WorldTerrain` | Nothing | The moment every generator has started |
 | `AnyThread` | `WorldTerrain` | `true` | Whether several threads may ask at once (in the one call it is `false` until you say otherwise) |
+| `MapsLock` | `WorldTerrain` | None | A lock your mod holds whenever the game's own map generators run, if it uses them on threads of its own. The sampler then takes it too |
 | `KnowsTheLand` | `WorldTerrain` | `true` with `IBuildsLand`, `ICutsRivers` or `ISamplesColumns` | A mod that takes the game's generator out, and whose module has none of the three: `true` says that you know, and that the land is the game's all the same |
 | `GameRaisesSeaFloor` | `IBuildsLand` | `true` | Whether the game lifts a dry sea floor over your heights |
 

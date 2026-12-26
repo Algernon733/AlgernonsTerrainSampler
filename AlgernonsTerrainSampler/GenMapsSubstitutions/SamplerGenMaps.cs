@@ -116,8 +116,8 @@ public sealed class SamplerGenMaps : ModSystem
     /// <summary>The upheaval map's blocks per value, as the region has it.</summary>
     public int UpheavalScale => this.current.Uplift != null ? TerraGenConfig.landformMapScale : TerraGenConfig.climateMapScale;
 
-    /// <summary>The lock for <see cref="UpheavalGen"/> when it shares the landform generator's state; otherwise none.</summary>
-    public object? UpheavalLock => this.current.Uplift != null ? this.LandformsLock : null;
+    /// <summary>The lock for <see cref="UpheavalGen"/> when it shares the landform generator's state; otherwise <see cref="GameLock"/>.</summary>
+    public object? UpheavalLock => this.current.Uplift != null ? this.LandformsLock : this.GameLock(Layer.Upheaval);
 
     public MapLayerBase? OceanGen => this.current.Chosen[(int)Layer.Ocean];
 
@@ -154,7 +154,7 @@ public sealed class SamplerGenMaps : ModSystem
         });
 
     internal IntDataMap2D OceanMap(RegionMapCoordinate region, int regionSize) => Mapping.ThreadSafeRegionCache.GetRegionMap(
-        region, regionSize, 5, TerraGenConfig.oceanMapScale, this.OceanGen, "ocean", null,
+        region, regionSize, 5, TerraGenConfig.oceanMapScale, this.OceanGen, "ocean", this.GameLock(Layer.Ocean),
         map => this.running.Paint(RegionMapKind.Ocean, map, region.X, region.Z));
 
     internal IntDataMap2D ClimateMap(RegionMapCoordinate region, int regionSize) => Mapping.ThreadSafeRegionCache.GetRegionMap(
@@ -169,10 +169,16 @@ public sealed class SamplerGenMaps : ModSystem
         region, regionSize, 2, TerraGenConfig.climateMapScale, this.ClimateGen, "climate before forcing", this.ClimateLock);
 
     /// <summary>The lock for <see cref="ClimateGen"/>, which shares its climate noise with <see cref="LandformsGen"/>.</summary>
-    public object ClimateLock => this.current.FollowsGame[(int)Layer.Climate] ? this.gameClimateNoiseLock : this.ownClimateNoiseLock;
+    public object ClimateLock => this.current.FollowsGame[(int)Layer.Climate] ? this.running.MapsLock ?? this.gameClimateNoiseLock : this.ownClimateNoiseLock;
 
     /// <summary>The lock for <see cref="LandformsGen"/>, which shares its climate noise with <see cref="ClimateGen"/>.</summary>
-    public object LandformsLock => this.current.FollowsGame[(int)Layer.Landforms] ? this.gameClimateNoiseLock : this.ownClimateNoiseLock;
+    public object LandformsLock => this.current.FollowsGame[(int)Layer.Landforms] ? this.running.MapsLock ?? this.gameClimateNoiseLock : this.ownClimateNoiseLock;
+
+    /// <summary>The lock for <see cref="ForestGen"/> and <see cref="ShrubGen"/>, besides their own.</summary>
+    public (object? Forest, object? Shrub) PlantLocks => (this.GameLock(Layer.Forest), this.GameLock(Layer.Shrub));
+
+    /// <summary>What a mod holds while the game's generators run, where this layer's is the game's; otherwise none.</summary>
+    private object? GameLock(Layer layer) => this.current.FollowsGame[(int)layer] ? this.running.MapsLock : null;
 
     /// <summary>Vanilla's rock strata for any column, or null when there are none (<see cref="NoRocksReason"/> says why).</summary>
     public RockStrataSampler? Rocks { get; private set; }
@@ -208,7 +214,7 @@ public sealed class SamplerGenMaps : ModSystem
         string[] followed = [.. Layers.Where(layer => set.FollowsGame[(int)layer]).Select(Name)];
         return followed.Length == 0
             ? "Every map generator is the sampler's own copy of vanilla's."
-            : $"Following the game's {string.Join(", ", followed)} generator{(followed.Length > 1 ? "s" : "")}, which a mod has changed{(this.running.Maps == null ? " (not thread safe)" : "")}; the rest are the sampler's own copies.";
+            : $"Following the game's {string.Join(", ", followed)} generator{(followed.Length > 1 ? "s" : "")}, which a mod has changed{(this.running.Maps == null && this.running.MapsLock == null ? " (not thread safe)" : "")}; the rest are the sampler's own copies.";
     }
 
     /// <summary>
@@ -411,6 +417,7 @@ public sealed class SamplerGenMaps : ModSystem
                     "AlgernonsTerrainSampler: the game's {0} map generator {1}, so the sampler follows it as the world does. "
                     + (this.running.Maps != null
                         ? $"It is the same instance {this.running.NameOf(this.running.Maps)}'s world generation uses, and is used under the same lock."
+                        : this.running.MapsLock != null ? "It is the same instance the game's world generation uses, and is used under the same lock."
                         : "It is the same instance the game's world generation uses, so sampling from other threads is not safe while "
                             + "chunks are generated there."), Name(layer), why);
             }
