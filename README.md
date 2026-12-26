@@ -11,6 +11,14 @@ December 2026; its mod id is still `algernonsterrainsampler`, and so is everythi
 | `main` | 1.3.0, the version on the Mod DB |
 | `v2` | 2.0.0, being tested. What is marked "since 2.0.0" below is here |
 
+| Guide | For |
+| --- | --- |
+| [Using the sampler from your mod](docs/using-the-sampler.md) | Mods that want to know the land: far terrain, maps, rivers, roads |
+| [Supporting a terrain mod](docs/modules.md) | Mods that make the land |
+| [Accuracy and supported mods](docs/supported-mods.md) | Which terrain mods are followed, how exactly, and what is not |
+| [The tile service](docs/tile-service.md) | Its design, its settings for servers, its API |
+| [Contributing](CONTRIBUTING.md) | Everybody |
+
 ## What it gives other mods
 
 - `TerrainSamplerMod.SampleColumn` and `GetBlockColumnHeight`: a column's terrain height, climate, rainfall,
@@ -18,7 +26,7 @@ December 2026; its mod id is still `algernonsterrainsampler`, and so is everythi
   They always answer, with sea level where they cannot. If you keep what you are given, or draw it, call
   `SampleColumnOrThrow` (since 2.0.0), which says so instead, a world with a terrain mod it cannot follow included.
   `SampleColumnWithTopRock` (since 2.0.0) adds the column's top rock (`TerrainColumnSample.TopRock`, the block code of
-  the rock under its soil, from vanilla's rock strata).
+  the rock under its soil, from vanilla's rock strata). [docs/using-the-sampler.md](docs/using-the-sampler.md) is the guide.
 - The terrain tile service (since 2.0.0): the same samples as fixed tiles, made once on the server, cached in memory
   and on disk, and sent to clients over the mod's own channel, so a client mod can show terrain far from the player on
   a dedicated server. `TerrainTileSystem.ServerInstance` or `ClientInstance`, then `RequestTile`.
@@ -27,21 +35,10 @@ December 2026; its mod id is still `algernonsterrainsampler`, and so is everythi
 ## Terrain generation mods
 
 A mod that only adds or changes landforms, climate or block layers by assets is followed without anything special. These
-change how the land is made, and are followed by asking their own code or by doing as they do (since 2.0.0), each by a
-module of its own in `AlgernonsTerrainSampler/Supported/`:
-
-| Mod | What is followed |
-| --- | --- |
-| Terra Prety | Its landforms and uplift, alone and with Rivers or Watersheds |
-| Rivers, RiverGen | Valleys and river channels, from the mod's own river regions |
-| Rivers Extended | Its wider valleys, shores and banks. Not how it evens out the land at the edges of map regions, which depends on the order chunks were made in |
-| Watersheds | Its heights with erosion, and the rivers of Rivers when both are there. Not its own streams, which depend on what is already generated |
-| Alpine Story | Heights, rock, climate and woods |
-| Earth | Heights, with rivers, in worlds made as one of its own. The top rock is wrong in places. Finer heights the mod downloads are used once they are there |
-| I Want Realistic Worlds | Heights, climate and top rock, from its own maps |
-| Rock Strata Variety, Wilderlands Geology, and any mod that patches `GenRockStrataNew.genBlockColumn` | The top rock |
-| Wilderlands Old World | All but a few sea floors, by up to 4 blocks |
-| Terra Loom, VS Terrain Diffusion | They put their own heights in the sampler's answers |
+change how the land is made, and are followed by asking their own code or by doing as they do (since 2.0.0):
+[Terra Prety](https://mods.vintagestory.at/terraprety), [Watersheds](https://mods.vintagestory.at/algernonswatersheds), [Rivers](https://mods.vintagestory.at/rivers), [RiverGen](https://mods.vintagestory.at/rivergen), [Rivers Extended](https://mods.vintagestory.at/show/mod/60893), [Alpine Story](https://mods.vintagestory.at/show/mod/8657), [Earth](https://mods.vintagestory.at/earth), [I Want Realistic Worlds](https://mods.vintagestory.at/iwantrealisticworlds), [Wilderlands Old World](https://mods.vintagestory.at/show/mod/76229),
+[Rock Strata Variety](https://mods.vintagestory.at/rockstratavariety) and [Wilderlands Geology](https://mods.vintagestory.at/show/mod/54047). [docs/supported-mods.md](docs/supported-mods.md) says what is followed of each, how
+exactly, and what is not.
 
 A mod that takes the game's generator out, builds the land in some other way and is not known here is named in the log, and
 the tile service is off in its worlds: no terrain is better than terrain that is not there. One that patches the game's
@@ -62,9 +59,9 @@ together) and its bandwidth (docs/tile-service.md, "Settings"). `/terrainsampler
 
 ## Contributing
 
-Support for a terrain mod is the most useful thing to add, and its author is the best person to write it. Start with
-[docs/modules.md](docs/modules.md), and send pull requests to the `v2` branch. You can also keep the module in your own mod,
-under your own licence: nothing has to come here.
+[CONTRIBUTING.md](CONTRIBUTING.md) is how. Support for a terrain mod is the most useful thing to add, and its author is the best
+person to write it: start with [docs/modules.md](docs/modules.md), and send pull requests to the `v2` branch. You can also keep the
+module in your own mod, under your own licence: nothing has to come here.
 
 Most of 2.0.0 was written with AI (Claude), under chrisunfocused's direction.
 

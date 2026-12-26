@@ -8,7 +8,7 @@ asks.
 ## Why
 
 The sampler only runs on the server. Until now every mod that wanted its samples on a client built its own bridge: a
-channel of its own, its own sampling on the server, its own cache. Farseer, Fast Map and VSPT each did. A server that
+channel of its own, its own sampling on the server, its own cache. [Farseer](https://mods.vintagestory.at/show/mod/22371), [Fast Map](https://mods.vintagestory.at/fastmap) and [VSPT](https://mods.vintagestory.at/vspt) each did. A server that
 wanted all three installed three server halves, each sampling the same ground again and keeping its own copy, and a
 player on a server that ran only the sampler got nothing, which is most servers.
 
@@ -95,7 +95,7 @@ when the world generator starts and again, finally, when the game starts running
 has started and before the game's chunk threads and the tile service, so the game's generators are safe to call and a
 sample never mixes two generators. The server log says then which are followed, and that those are not thread safe.
 
-What mods do to the land beyond that is in a module for each ([modules.md](modules.md)); what follows is Watersheds' (`Supported/Watersheds`).
+What mods do to the land beyond that is in a module for each ([modules.md](modules.md)); what follows is [Watersheds](https://mods.vintagestory.at/algernonswatersheds)' (`Supported/Watersheds`).
 It makes the maps with generators of its own in vanilla's place and takes each one's lock
 whenever it uses it, from its world generation and from its own workers, and the sampler takes the same lock. Its climate
 and landform generators have a lock each and share one climate noise, though, so the sampler gives the landform generator

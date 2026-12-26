@@ -3,7 +3,9 @@
 The sampler answers for land nobody has generated. It knows how vanilla makes land. If a mod makes it in another way, the
 sampler has to be told how, and that is what a **module** is: a small class that answers for one mod.
 
-Anyone can write one. It can live in your own mod, in a small mod beside it, or in this repository. The seven the sampler
+If your mod does not make land but wants to know about it, [using-the-sampler.md](using-the-sampler.md) is the guide you want.
+
+Anyone can write a module. It can live in your own mod, in a small mod beside it, or in this repository. The seven the sampler
 has itself (in the six folders of `AlgernonsTerrainSampler/Supported/`) are written against the same interface you have.
 
 **The shortest way.** If your mod makes the land itself and has a function from a column to its height, it is
@@ -225,7 +227,7 @@ public sealed class HillsTerrain(HillShape shape, string version) : WorldTerrain
    {
      "type": "code", "modid": "mymodsampler", "name": "My Mod for the Terrain Sampler", "version": "1.0.0", "authors": [ "You" ],
      "side": "Server",
-     "dependencies": { "game": "1.22.0", "mymod": "1.0.0", "algernonsterrainsampler": "2.0.0-dev.9" }
+     "dependencies": { "game": "1.22.0", "mymod": "1.0.0", "algernonsterrainsampler": "2.0.0-pre.1" }
    }
    ```
 
