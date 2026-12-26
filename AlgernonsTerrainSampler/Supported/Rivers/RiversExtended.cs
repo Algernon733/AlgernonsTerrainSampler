@@ -1,16 +1,18 @@
 #nullable enable
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading;
+using HarmonyLib;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
 
 namespace AlgernonsTerrainSampler.Supported.Rivers;
 
 /// <summary>
-/// What Rivers Extended does to the land Rivers makes, asked of its own code: valleys with a rounder side, a lower roof
-/// over channels, and shores and banks worn down once a chunk column is made.
+/// What Rivers Extended does to the land Rivers makes, asked of its own code: valleys with a rounder side where its change
+/// to them takes hold, a lower roof over channels, and shores and banks worn down once a chunk column is made.
 /// </summary>
 /// <remarks>
 /// It also evens out the land at the edges of map regions, by how high the neighbouring chunks came out. That depends on
@@ -26,7 +28,11 @@ internal sealed class RiversExtended
 
     private RiversExtended(ICoreServerAPI api, Assembly mod)
     {
-        this.falloff = Method("SmoothValleyFalloffPatch", "ApplyFalloff").CreateDelegate<System.Func<double, double>>();
+        // The rounder valleys are put into a part of Rivers' terrain code that has no such name in Rivers 5.0.3. The mod says
+        // nothing and the land keeps the valleys Rivers gives it, so what counts is whether the change is really there.
+        bool rounder = Harmony.GetAllPatchedMethods().Any(method => method.DeclaringType?.DeclaringType?.FullName == "Rivers.NewGenTerra"
+            && Harmony.GetPatchInfo(method).Transpilers.Any(patch => patch.PatchMethod.DeclaringType?.FullName == "RainRiverPatch.SmoothValleyFalloffPatch"));
+        this.falloff = rounder ? Method("SmoothValleyFalloffPatch", "ApplyFalloff").CreateDelegate<System.Func<double, double>>() : distance => distance;
         this.topFactor = Method("TopFactorOverridePatch", "AdjustTopFactor").CreateDelegate<System.Func<float, float>>();
         this.shore = Method("ShoreSmoothingPatch", "Postfix").CreateDelegate<Action<IChunkColumnGenerateRequest>>();
         object config = mod.GetType("RainRiverPatch.RainRiverPatchMod")?.GetProperty("Config", BindingFlags.Public | BindingFlags.Static)?.GetValue(null)
@@ -35,7 +41,7 @@ internal sealed class RiversExtended
         this.reach = Math.Max(
             (double)settings.ShoreSmoothing.WidthBlocks + Math.Max(0.0, (double)settings.ShoreSmoothing.WidthNoiseAmplitudeBlocks),
             (double)settings.PlainBankDepression.WidthBlocks + Math.Max(0.0, (double)settings.PlainBankDepression.WidthNoiseAmplitudeBlocks));
-        this.Fingerprint = mod.GetName().Name + Modules.ModuleWorld.VersionOf(api, mod) + JsonSerializer.Serialize(config, config.GetType());
+        this.Fingerprint = mod.GetName().Name + Modules.ModuleWorld.VersionOf(api, mod) + JsonSerializer.Serialize(config, config.GetType()) + (rounder ? " rounder valleys" : "");
         this.column = new(() => new StandInColumn(api.WorldManager.MapSizeY));
 
         MethodInfo Method(string type, string name)

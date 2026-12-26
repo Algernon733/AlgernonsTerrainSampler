@@ -141,6 +141,15 @@ public static class ModuleCheck
         return new(height, deep, reshaped, high, rock, river, rivers.Shore(river, x, z, height), whole);
     }
 
+    /// <summary>What went wrong, without the wrapping of a call by reflection.</summary>
+    private static string Cause(Exception ex)
+    {
+        while (ex is System.Reflection.TargetInvocationException or TypeInitializationException && ex.InnerException != null)
+            ex = ex.InnerException;
+        string at = ex.StackTrace?.Split('\n')[0].Trim() ?? "";
+        return $"{ex.GetType().Name}: {ex.Message} {at}";
+    }
+
     private static void CheckColumns(WorldTerrain terrain, System.Func<WorldTerrain>? make, World world, List<Finding> findings)
     {
         (int X, int Z)[] columns = [.. Columns(world)];
@@ -153,7 +162,7 @@ public static class ModuleCheck
         }
         catch (Exception ex)
         {
-            findings.Add(new(Result.Failed, "every column", $"it threw at {Place(columns[at])}: {ex.Message}"));
+            findings.Add(new(Result.Failed, "every column", $"it threw at {Place(columns[at])}: {Cause(ex)}"));
             return;
         }
 
@@ -214,7 +223,7 @@ public static class ModuleCheck
                 }
                 catch (Exception ex)
                 {
-                    _ = Interlocked.CompareExchange(ref wrong, $"it threw at {Place(columns[i])} while {Threads} threads asked at once: {ex.Message}", null);
+                    _ = Interlocked.CompareExchange(ref wrong, $"it threw at {Place(columns[i])} while {Threads} threads asked at once: {Cause(ex)}", null);
                 }
             }
         }))];
@@ -287,7 +296,7 @@ public static class ModuleCheck
                 }
                 catch (Exception ex)
                 {
-                    findings.Add(new(Result.Failed, "painting", $"it threw at the {Name(kind)} map of region {x}, {z}: {ex.Message}"));
+                    findings.Add(new(Result.Failed, "painting", $"it threw at the {Name(kind)} map of region {x}, {z}: {Cause(ex)}"));
                     return;
                 }
 
@@ -332,7 +341,7 @@ public static class ModuleCheck
                 }
                 catch (Exception ex)
                 {
-                    _ = Interlocked.CompareExchange(ref wrong, $"it threw at the {Name(kind)} map of region {x}, {z}{(threads > 1 ? $" while {threads} threads painted at once" : "")}: {ex.Message}", null);
+                    _ = Interlocked.CompareExchange(ref wrong, $"it threw at the {Name(kind)} map of region {x}, {z}{(threads > 1 ? $" while {threads} threads painted at once" : "")}: {Cause(ex)}", null);
                 }
             }
         }

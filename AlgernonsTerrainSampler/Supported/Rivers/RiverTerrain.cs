@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using AlgernonsTerrainSampler.Modules;
@@ -291,6 +292,22 @@ internal abstract class RiverTerrain : WorldTerrain, ICutsRivers
             }
         }
 
+        // A region past the map's first row or column, where there is no land: the mod's own class throws when made there.
+        private object NoRivers(int regionX, int regionZ)
+        {
+            object empty = RuntimeHelpers.GetUninitializedObject(this.region);
+            Set("config", type => Config(type.Assembly, "Rivers.RiverConfig"));
+            Set("regionIndex", type => Activator.CreateInstance(type, regionX, regionZ)!);
+            Set("segmentsForSampling", type => Activator.CreateInstance(type)!);
+            return empty;
+
+            void Set(string name, Func<Type, object> value)
+            {
+                FieldInfo field = this.region.GetField(name, Any) ?? throw new MissingFieldException(this.region.Name, name);
+                field.SetValue(empty, value(field.FieldType));
+            }
+        }
+
         private protected override Func<int, int, (double Distance, double Bank)>? Nearest(object region, int chunkX, int chunkZ)
         {
             dynamic rivers = region;
@@ -320,7 +337,7 @@ internal abstract class RiverTerrain : WorldTerrain, ICutsRivers
                 {
                     (int otherX, int otherZ) = (regionX + dx, regionZ + dz);
                     if (dx != 0 || dz != 0)
-                        near.Add(($"{otherX}-{otherZ}", this.regions.GetOrAdd(otherX, otherZ, () => this.MakeRegion(otherX, otherZ))));
+                        near.Add(($"{otherX}-{otherZ}", this.regions.GetOrAdd(otherX, otherZ, () => otherX < 0 || otherZ < 0 ? this.NoRivers(otherX, otherZ) : this.MakeRegion(otherX, otherZ))));
                 }
             }
 
