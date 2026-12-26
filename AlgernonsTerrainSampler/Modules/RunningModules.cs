@@ -98,6 +98,13 @@ internal sealed class RunningModules
 
     public INamesRock[] Rocks { get; }
 
+    /// <summary>
+    /// Whether the land is built from landforms no place has been forced in (<see cref="IChangesGenTerra.BuildsBeforeForcedPlaces"/>).
+    /// Not where a rivers mod has put its own generator in <c>GenTerra</c>'s place: that keeps landforms of its own, read from
+    /// the region's map when it is done.
+    /// </summary>
+    public bool BuildsBeforeForcedPlaces => this.Rivers == null && this.GenTerra?.BuildsBeforeForcedPlaces == true;
+
     /// <summary>Whether a module answers for whoever builds the land in the game's place.</summary>
     public bool KnowTheLand => this.All.Any(module => module.Terrain.KnowsTheLand && module.Terrain is not ILeavesTheLand);
 

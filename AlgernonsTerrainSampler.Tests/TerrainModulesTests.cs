@@ -92,6 +92,17 @@ public class TerrainModulesTests
     private sealed class Lowered : WorldTerrain, IChangesGenTerra
     {
         public override string Fingerprint => "lowered";
+
+        public bool BuildsBeforeForcedPlaces => true;
+    }
+
+    private sealed class Rivers : WorldTerrain, ICutsRivers
+    {
+        public override string Fingerprint => "rivers";
+
+        public int Seed => 1;
+
+        public IRiversOfChunk ForChunk(int chunkX, int chunkZ) => throw new NotSupportedException();
     }
 
     [Fact]
@@ -242,6 +253,15 @@ public class TerrainModulesTests
         Assert.Equal(["Second"], new RunningModules([("First", new Lowered()), ("Second", new Lowered())], [], null).Unknown);
         Assert.Equal(["Second"], new RunningModules([("First", new Maps()), ("Second", new Maps())], [], null).Unknown);
         Assert.Empty(new RunningModules([("First", new Maps()), ("Second", new Lowered()), ("Whole", new Whole())], [], null).Unknown);
+    }
+
+    // Terra Prety's early look at the landforms is GenTerra's: Rivers has a generator of its own, which reads them when they are done.
+    [Fact]
+    public void The_flat_ground_of_story_places_is_only_left_out_where_the_games_generator_runs()
+    {
+        Assert.True(new RunningModules([("Lowered", new Lowered())], [], null).BuildsBeforeForcedPlaces);
+        Assert.False(new RunningModules([("Rivers", new Rivers()), ("Lowered", new Lowered())], [], null).BuildsBeforeForcedPlaces);
+        Assert.False(RunningModules.None.BuildsBeforeForcedPlaces);
     }
 
     // A mod that has taken GenTerra's place, and one that comes before it.

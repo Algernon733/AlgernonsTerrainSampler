@@ -137,12 +137,13 @@ public sealed class WorldCheckSystem : ModSystem
         return this.api.WorldManager.GetMapChunk(x / Size, z / Size)?.GetModdata(CaveWatch.Key) is { } opened && opened[(z % Size * Size) + (x % Size)] != 0;
     }
 
-    // Every column with both heights, to look into an error by.
+    // Every column with both heights, to look into an error by. "river" is the blocks to the nearest river of Rivers or RiverGen,
+    // as they and Watersheds note it: 0 is in one, and it is empty where none is near.
     private void WriteColumns(TerrainSamplerMod sampler)
     {
         string file = Path.Combine(GamePaths.DataPath, "columns.csv");
         using StreamWriter to = new(file);
-        to.WriteLine("square,x,z,sampled,world,cave");
+        to.WriteLine("square,x,z,sampled,world,cave,river");
         foreach ((string name, (int X, int Z)[] chunks) in this.squares)
         {
             foreach ((int cx, int cz) in chunks)
@@ -150,10 +151,11 @@ public sealed class WorldCheckSystem : ModSystem
                 if (this.api.WorldManager.GetMapChunk(cx, cz)?.WorldGenTerrainHeightMap is not { } heights)
                     continue;
 
+                ushort[]? river = this.api.WorldManager.GetMapChunk(cx, cz).GetModdata<ushort[]>("riverDistance");
                 for (int at = 0; at < heights.Length; at++)
                 {
                     int x = (cx * GlobalConstants.ChunkSize) + (at % GlobalConstants.ChunkSize), z = (cz * GlobalConstants.ChunkSize) + (at / GlobalConstants.ChunkSize);
-                    to.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{name},{x},{z},{sampler.SampleColumnOrThrow(new WorldMapCoordinate(x, z), evenUnknownLand: true).Height},{heights[at]},{(this.OpenedByCaves(x, z) ? 1 : 0)}"));
+                    to.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{name},{x},{z},{sampler.SampleColumnOrThrow(new WorldMapCoordinate(x, z), evenUnknownLand: true).Height},{heights[at]},{(this.OpenedByCaves(x, z) ? 1 : 0)},{(river?.Length == heights.Length ? river[at] : null)}"));
                 }
             }
         }

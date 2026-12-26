@@ -138,9 +138,9 @@ public sealed class SamplerGenMaps : ModSystem
 
     /// <summary>
     /// The landform map a region's land is built from: the one it has, unless a mod has the land built before places are
-    /// forced (<see cref="IChangesGenTerra.BuildsBeforeForcedPlaces"/>).
+    /// forced (<see cref="RunningModules.BuildsBeforeForcedPlaces"/>).
     /// </summary>
-    internal IntDataMap2D LandformsBuiltFrom(RegionMapCoordinate region, int regionSize) => this.running.GenTerra?.BuildsBeforeForcedPlaces != true
+    internal IntDataMap2D LandformsBuiltFrom(RegionMapCoordinate region, int regionSize) => !this.running.BuildsBeforeForcedPlaces
         ? this.LandformMap(region, regionSize)
         : Mapping.ThreadSafeRegionCache.GetRegionMap(
             region, regionSize, TerraGenConfig.landformMapPadding, TerraGenConfig.landformMapScale, this.LandformsGen, "landform before forcing", this.LandformsLock);

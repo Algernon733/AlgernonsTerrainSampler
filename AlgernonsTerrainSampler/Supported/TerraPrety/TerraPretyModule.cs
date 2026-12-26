@@ -23,14 +23,15 @@ namespace AlgernonsTerrainSampler.Supported.TerraPrety;
 /// while the region is made, which puts them where <c>GenTerra</c> keeps them, and the game flattens the region's map only
 /// afterwards. So it is for every chunk made before the server restarts; from then on the saved map is read, flat ground
 /// included, and a chunk made at a later start than its region has that. The sampler answers for the former: a region is made
-/// with the first of its chunks, so that is nearly all of the land.</item>
+/// with the first of its chunks, so that is nearly all of the land. With Rivers it is the flat ground after all: Rivers has a
+/// generator of its own, which keeps its own landforms (<see cref="RunningModules.BuildsBeforeForcedPlaces"/>).</item>
 /// </list>
 /// The landforms' own thresholds need nothing: the sampler loads them through <c>LandformVariant.Init</c>, which is patched.
 /// </remarks>
 internal sealed class TerraPretyModule : TerrainModule
 {
     /// <summary>Raised when the sampler's answers for the same Terra Prety change, so that tiles kept from before go.</summary>
-    private const string Revision = "2";
+    private const string Revision = "3";
 
     private const string LandformLayerType = "TerraPrety.LandformHeights.MapLayerLandformsSmooth";
     private const string LandformNoiseType = "TerraPrety.LandformHeights.LandformHeightNoise";
