@@ -66,6 +66,7 @@ internal sealed class WatershedsModule : TerrainModule
         this.failure = null;
         WatershedsSeaFloor.Remove();
         WatershedsSlopeSeed.Remove();
+        WatershedsStreamLoops.Remove();
         WatershedsThreads.Remove();
     }
 
@@ -91,6 +92,12 @@ internal sealed class WatershedsModule : TerrainModule
             if (!WatershedsSlopeSeed.Install(type.Assembly))
                 world.Warn("this version seeds its erosion in a way the sampler does not know, so far terrain may have to be made again each time the world is opened.");
         }, ex => $"its erosion could not be made the same each time the world is opened, so far terrain may have to be made again. {ex}");
+
+        Mend(() =>
+        {
+            if (!WatershedsStreamLoops.Install(type.Assembly))
+                world.Warn("this version settles its streams in a way the sampler does not know, so two streams that wait for each other can still stop the server.");
+        }, ex => $"two of its streams that wait for each other can still stop the server. {ex}");
 
         Mend(() => WatershedsSeaFloor.Install(type.Assembly), ex => $"its sea floor could not be corrected, so in dry seas it is sampled too high. {ex}");
 
