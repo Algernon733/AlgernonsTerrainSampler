@@ -1,12 +1,13 @@
 {
   "type": "code",
   "modid": "algernonsterrainsampler",
-  "name": "Algernons Terrain Sampler",
+  "name": "Terrain Sampler Lib",
   "authors": [
-    "Algernon"
+    "Algernon",
+    "chrisunfocused"
   ],
   "description": "Provides terrain height, worldgen map-data and top rock sampling at any world coordinate without full chunk generation, and serves it to clients as cached tiles.",
-  "version": "2.0.0-dev.9",
+  "version": "2.0.0-dev.10",
   "dependencies": {
     "game": "1.22.0"
   },

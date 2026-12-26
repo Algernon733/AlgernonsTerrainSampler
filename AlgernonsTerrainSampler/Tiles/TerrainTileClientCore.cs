@@ -26,7 +26,7 @@ internal sealed class TerrainTileClientCore : ITerrainTileSource, IDisposable
     private const long NoServerMilliseconds = 10000;
     private const int DefaultMaxWanted = 1024;
     private const int MaxAssemblies = 4;
-    private const string NoServerReason = "This server does not serve terrain tiles: it does not run Algernon's Terrain Sampler 2.0.0 or later.";
+    private const string NoServerReason = "This server does not serve terrain tiles: it does not run Terrain Sampler Lib 2.0.0 or later.";
 
     private static readonly Comparer<(int Priority, long Serial, TerrainTileKey Key)> UrgentFirst
         = Comparer<(int Priority, long Serial, TerrainTileKey Key)>.Create((a, b) => a.Priority != b.Priority ? a.Priority.CompareTo(b.Priority) : a.Serial.CompareTo(b.Serial));

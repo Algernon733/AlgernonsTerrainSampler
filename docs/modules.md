@@ -9,8 +9,8 @@ has itself (in the six folders of `AlgernonsTerrainSampler/Supported/`) are writ
 **The shortest way.** If your mod makes the land itself and has a function from a column to its height, it is
 [one call](#1-one-call-from-your-own-mod), and then the [world check](#2-against-a-real-world) says whether the heights are right.
 
-Modules need the sampler 2.0.0 or later. Before 2.0.0 is on the Mod DB, build it from this repository
-([README](../README.md#building)): `dotnet build AlgernonsTerrainSampler -c Release` leaves the mod as a folder,
+Modules need the sampler 2.0.0 or later. Before 2.0.0 is on the Mod DB, build it from this repository's
+`v2` branch ([README](../README.md#building)): `dotnet build AlgernonsTerrainSampler -c Release` leaves the mod as a folder,
 `AlgernonsTerrainSampler/bin/Release/Mods/algernonsterrainsampler`, which goes into the game's `Mods` folder as it is.
 
 - [Do you need one?](#do-you-need-one)
@@ -168,8 +168,8 @@ The class in your main mod that works out the heights has to be `public`, or the
 ### 3. In this repository
 
 A folder under `AlgernonsTerrainSampler/Supported/` and one line in `SupportedMods.cs`. Your players then need nothing extra. The
-module has to find your mod by reflection, because the sampler does not depend on it. This repository has no licence yet, so ask
-its owner before you start.
+module has to find your mod by reflection, because the sampler does not depend on it. Send it as a pull request to the `v2`
+branch, with the [world check](#2-against-a-real-world)'s result. What goes in here is under the [MIT licence](../LICENSE).
 
 A module registered under the name of one of the sampler's own (`"Watersheds"`, say) takes its place. So a mod's author
 can always ship better support than the sampler has, without waiting for anybody.

@@ -21,6 +21,12 @@
     </Content>
   </ItemGroup>
 
+  <!-- The licence asks to go with every copy -->
+  <ItemGroup>
+    <Content Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\NOTICE.md" Link="NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <Target Name="FlattenRuntimeDependencies" AfterTargets="Build">
     <ItemGroup>
       <RuntimeFiles Include="$(OutputPath)\runtimes\**\*.dll" />
@@ -31,9 +37,9 @@
 
   <!-- Mod info -->
   <PropertyGroup>
-    <ModName>Algernons Terrain Sampler</ModName>
+    <ModName>Terrain Sampler Lib</ModName>
     <GameVersion>1.22.0</GameVersion>
-    <ModVersion>2.0.0-dev.9</ModVersion>
+    <ModVersion>2.0.0-dev.10</ModVersion>
     <ModId>algernonsterrainsampler</ModId>
     <Description>Provides terrain height, worldgen map-data and top rock sampling at any world coordinate without full chunk generation, and serves it to clients as cached tiles.</Description>
     <Side>Universal</Side>
@@ -44,6 +50,7 @@
   <!-- Authors -->
   <ItemGroup>
     <ModInfoAuthors Include="Algernon" />
+    <ModInfoAuthors Include="chrisunfocused" />
   </ItemGroup>
 
   <!-- Dependencies -->

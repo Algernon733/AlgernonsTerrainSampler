@@ -3,7 +3,7 @@
   "modid": "examplehillssampler",
   "name": "Example Hills for the Terrain Sampler",
   "version": "1.0.0",
-  "description": "Lets Algernon's Terrain Sampler answer for worlds made with Example Hills.",
+  "description": "Lets Terrain Sampler Lib answer for worlds made with Example Hills.",
   "authors": [ "Example" ],
   "side": "Server",
   "dependencies": {

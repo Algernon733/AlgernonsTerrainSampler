@@ -785,7 +785,7 @@ public class TileNetworkTests
         Assert.Equal("Waiting for the server.", client.Core.UnavailableReason);
 
         client.Core.Tick(connected: false, 11000);
-        Assert.Contains("does not run Algernon's Terrain Sampler 2.0.0 or later", client.Core.UnavailableReason);
+        Assert.Contains("does not run Terrain Sampler Lib 2.0.0 or later", client.Core.UnavailableReason);
         Assert.Equal(0, client.Hellos);
     }
 

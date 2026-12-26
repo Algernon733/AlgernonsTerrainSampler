@@ -1,4 +1,15 @@
-Refer to https://mods.vintagestory.at/algernonsterrainsampler for info about this mod
+# Terrain Sampler Lib
+
+A library mod for Vintage Story that says what the land looks like before it has been generated, with vanilla's world
+generation and with the terrain mods below. By Algernon and chrisunfocused. It was called Algernon's Terrain Sampler until
+December 2026; its mod id is still `algernonsterrainsampler`, and so is everything other mods find it by.
+
+[On the Mod DB](https://mods.vintagestory.at/algernonsterrainsampler)
+
+| Branch | |
+| --- | --- |
+| `main` | 1.3.0, the version on the Mod DB |
+| `v2` | 2.0.0, being tested. What is marked "since 2.0.0" below is here |
 
 ## What it gives other mods
 
@@ -48,6 +59,19 @@ round them, out to 32 km, including land nobody has explored. `ModConfig/algerno
 clients, requires a privilege, limits how far and how much, and sizes its caches (1 GiB on disk for every world
 together) and its bandwidth (docs/tile-service.md, "Settings"). `/terrainsampler tiles` shows its state, and
 `/terrainsampler mapcheck` and `rockcheck` compare what the sampler answers with the chunks the world has generated.
+
+## Contributing
+
+Support for a terrain mod is the most useful thing to add, and its author is the best person to write it. Start with
+[docs/modules.md](docs/modules.md), and send pull requests to the `v2` branch. You can also keep the module in your own mod,
+under your own licence: nothing has to come here.
+
+Most of 2.0.0 was written with AI (Claude), under chrisunfocused's direction.
+
+## Licence
+
+[MIT](LICENSE), except for the parts based on Vintage Story's own code, which stay under Anego Studios' terms.
+[NOTICE.md](NOTICE.md) says which those are.
 
 ## Building
 
